@@ -1,8 +1,9 @@
 import * as THREE from '../vendor/three.module.min.js'
 import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js'
+import { poseDetail } from './poses.js'
 import { createRagdoll, PHYSICS_STEP } from './ragdoll.js'
 
-export async function createTeacher(scene, id = 'teacher') {
+export async function createTeacher(scene, id = 'grab3d-woman') {
   const [asset, rig] = await Promise.all([
     new GLTFLoader().loadAsync(new URL('../models/' + id + '.glb', import.meta.url).href),
     fetch(new URL('../models/' + id + '-rig.json', import.meta.url)).then(response => {
@@ -38,6 +39,9 @@ export async function createTeacher(scene, id = 'teacher') {
   })
   const physics = await createRagdoll(rig, scene)
   let accumulator = 0
+  let simulate = false
+  let currentGoals = physics.targets.sample(0)
+  const gestureMesh = model.getObjectByProperty('isSkinnedMesh', true)
 
   function driver(name) {
     if (physics.parts.has(name)) return physics.parts.get(name)
@@ -59,16 +63,36 @@ export async function createTeacher(scene, id = 'teacher') {
   const parentRotation = new THREE.Quaternion()
 
   function skin(alpha) {
-    const transforms = physics.transforms(alpha)
+    const transforms = simulate ? physics.transforms(alpha) : undefined
+    const detail = currentGoals[poseDetail]
+    if (gestureMesh?.morphTargetDictionary?.IndexToThumb !== undefined) {
+      gestureMesh.morphTargetInfluences[gestureMesh.morphTargetDictionary.IndexToThumb] = detail?.gesture ?? 0
+    }
     const fingertips = new Map()
     // Each bone receives the simulated segment transform, including contact corrections.
     // Unsimulated fingers follow their physical palm through their original skin weights.
     for (const record of bones) {
       const { bone, part } = record
-      const transform = transforms.get(part.name)
+      const goal = currentGoals[part.name]
+      const transform = transforms?.get(part.name) ?? { rotation: goal.rotation, position: goal.center }
       deltaRotation.copy(transform.rotation).multiply(record.inverseRest)
       worldPosition.copy(record.position).sub(part.center).applyQuaternion(deltaRotation).add(transform.position)
       worldRotation.copy(deltaRotation).multiply(record.rotation)
+      // Distribute palm roll along the forearm while keeping its elbow and wrist in place.
+      if (!simulate && bone.name.startsWith('lowerarm_')) {
+        const hand = 'hand_' + bone.name.slice(-1)
+        const axis = goal.end.clone().sub(goal.start).normalize()
+        const handDelta = currentGoals[hand].rotation.clone().multiply(physics.parts.get(hand).restFrame.clone().invert())
+        const twist = handDelta.multiply(deltaRotation.clone().invert())
+        const projection = axis.x * twist.x + axis.y * twist.y + axis.z * twist.z
+        const roll = new THREE.Quaternion(axis.x * projection, axis.y * projection, axis.z * projection, twist.w)
+        if (roll.lengthSq() > 1e-8) worldRotation.premultiply(roll.normalize())
+      }
+      const driven = !simulate && detail?.bones?.[bone.name]
+      if (driven) {
+        worldPosition.copy(driven.position)
+        worldRotation.copy(driven.rotation).multiply(record.rotation)
+      }
       const finger = /^(index|middle|ring|pinky|thumb)_(0[123])_([lr])$/.exec(bone.name)
       if (finger) {
         const [name, type, joint, side] = finger
@@ -91,8 +115,11 @@ export async function createTeacher(scene, id = 'teacher') {
 
   function reset(amount) {
     accumulator = 0
-    physics.reset(amount)
-    for (let i = 0; i < 120; i++) physics.step()
+    currentGoals = physics.targets.sample(amount)
+    if (simulate) {
+      physics.reset(amount)
+      for (let i = 0; i < 120; i++) physics.step()
+    }
     skin(1)
   }
 
@@ -118,6 +145,8 @@ export async function createTeacher(scene, id = 'teacher') {
       for (const material of materials) material.dispose()
     },
     update(delta, amount) {
+      currentGoals = physics.targets.sample(amount)
+      if (!simulate) { skin(1); return }
       accumulator += Math.min(delta, .05)
       physics.setTargets(amount)
       while (accumulator >= PHYSICS_STEP) {
@@ -126,7 +155,7 @@ export async function createTeacher(scene, id = 'teacher') {
       }
       skin(accumulator / PHYSICS_STEP)
     },
-    setDebug(visible) { physics.setDebug(visible); physics.updateDebug() },
+    setDebug(visible) { simulate = visible; reset(currentGoals); physics.setDebug(visible); physics.updateDebug() },
     nudge() { physics.nudge() },
   }
 }

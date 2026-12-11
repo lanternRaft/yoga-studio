@@ -21,6 +21,11 @@ const cues = [
     'Reach your right heel back with both hip points facing down.',
     'Lengthen forward through your arms and gaze at the mat.',
   ],
+  [
+    'Lift your left hand with the wrist relaxed.',
+    'Bring the tip of your index finger gently to your thumb.',
+    'Let the other fingers stay open.',
+  ],
 ]
 const cuesList = document.querySelector('#cues')
 const poseButtons = [...document.querySelectorAll('[data-pose]')]
@@ -31,19 +36,14 @@ const status = document.querySelector('#scene-status')
 const orbitHint = document.querySelector('#orbit-hint')
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
 const guide = document.querySelector('#guide')
-const modelSelect = document.querySelector('#model-select')
-const modelStatus = document.querySelector('#model-status')
 const motionStatus = document.querySelector('#motion-status')
-let activeModel = 'teacher'
-let modelLoading = false
-let currentPose = 0
+let currentPose = 2
 let studio
 let sceneReady = false
 
 drawIcons()
 
 function syncControls() {
-  modelSelect.disabled = !sceneReady || modelLoading
   replay.disabled = !sceneReady || motion.matches
   document.querySelector('#physics-view').disabled = !sceneReady
   document.querySelector('#test-balance').disabled = !sceneReady || motion.matches
@@ -100,7 +100,7 @@ async function loadStudio() {
 }
 loadStudio()
 
-selectPose(0)
+selectPose(currentPose)
 for (const button of poseButtons) button.addEventListener('click', () => selectPose(Number(button.dataset.pose)))
 for (const button of angleButtons) button.addEventListener('click', () => {
   setCamera(button.dataset.angle)
@@ -124,25 +124,8 @@ guide.addEventListener('click', event => {
 
 document.querySelector('#physics-view').addEventListener('change', event => studio?.setDebug(event.target.checked))
 document.querySelector('#test-balance').addEventListener('click', () => {
+  document.querySelector('#physics-view').checked = true
+  studio?.setDebug(true)
   studio?.nudge()
   guide.close()
-})
-
-modelSelect.addEventListener('change', async () => {
-  const id = modelSelect.value
-  modelLoading = true
-  syncControls()
-  modelStatus.textContent = 'Loading ' + modelSelect.selectedOptions[0].textContent + '…'
-  try {
-    await studio.setModel(id)
-    activeModel = id
-    modelStatus.textContent = ''
-  } catch (error) {
-    console.error('The selected teacher could not load.', error)
-    modelSelect.value = activeModel
-    modelStatus.textContent = 'This model could not load. Try selecting it again.'
-  } finally {
-    modelLoading = false
-    syncControls()
-  }
 })

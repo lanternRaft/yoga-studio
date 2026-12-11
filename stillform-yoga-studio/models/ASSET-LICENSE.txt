@@ -33,8 +33,9 @@ These are distinct character exports derived from the same MakeHuman base topolo
 
 Grab3D Woman Base Mesh
 grab3d-woman.glb uses Grab3D's rigged Woman Base Mesh with the original mesh,
-skin weights, and textures. The skeleton is mapped to Stillform's pose and
-physics system. The bundled walk and run clips are omitted.
+textures and adapted skin weights around the waist. The skeleton is mapped to Stillform's pose and
+physics system. This export adds a hand shape for a left index-to-thumb
+gesture. The bundled walk and run clips are omitted.
 License — Creative Commons CC0 1.0 Universal
 https://grab3d.com/models/characters/woman-base-character/
 https://grab3d.com/license/

@@ -1,5 +1,6 @@
 import * as THREE from '../vendor/three.module.min.js'
 import { createTeacher } from './teacher.js'
+import { poseDetail } from './poses.js'
 import { createPosePlayer } from './motion.js'
 
 function matSurface() {
@@ -126,17 +127,16 @@ export async function createStudio(container, reduceMotion, clearCamera, onMovin
   scene.add(floorShadow)
   areaShade(scene)
   addMat(scene)
-  let teacher = await createTeacher(scene)
+  const teacher = await createTeacher(scene)
   teacher.show()
-  let player = createPosePlayer(teacher.physics.targets, 0, onMoving)
-  let modelRequest = 0
-  let debugVisible = false
+  const player = createPosePlayer(teacher.physics.targets, 'table', onMoving)
+  const focus = new THREE.Vector3(-.04, .39, 0)
   let focusY = .39
   let viewHeight = 1.48
 
   let frame = 0
-  let phi = .20
-  let elevation = .20
+  let phi = -2.52
+  let elevation = .43
   let phiGoal = phi
   let elevationGoal = elevation
   let drag
@@ -152,7 +152,10 @@ export async function createStudio(container, reduceMotion, clearCamera, onMovin
     focusY = THREE.MathUtils.lerp(focusY, (minimum + maximum) / 2, easing)
     viewHeight = THREE.MathUtils.lerp(viewHeight, Math.max(1.48, maximum - minimum + .32), easing)
     const aspect = container.clientWidth / Math.max(1, container.clientHeight)
-    const horizontal = Math.max(2.52, viewHeight * aspect)
+    const closeup = player.goals[poseDetail]?.handView ?? 0
+    const hand = player.goals.hand_l.end
+    focus.set(-.04, focusY, 0).lerp(hand, closeup)
+    const horizontal = THREE.MathUtils.lerp(Math.max(2.52, viewHeight * aspect), Math.max(.35, .34 * aspect), closeup)
     camera.left = -horizontal / 2
     camera.right = horizontal / 2
     camera.top = horizontal / (2 * aspect)
@@ -160,13 +163,12 @@ export async function createStudio(container, reduceMotion, clearCamera, onMovin
     camera.near = .01
     camera.far = 20
     camera.updateProjectionMatrix()
-    const y = focusY
     camera.position.set(
-      Math.sin(phi) * length * Math.cos(elevation),
-      Math.sin(elevation) * length + y,
-      Math.cos(phi) * length * Math.cos(elevation),
+      focus.x + Math.sin(phi) * length * Math.cos(elevation),
+      Math.sin(elevation) * length + focus.y,
+      focus.z + Math.cos(phi) * length * Math.cos(elevation),
     )
-    camera.lookAt(-.04, y, 0)
+    camera.lookAt(focus)
     renderer.render(scene, camera)
   }
 
@@ -243,32 +245,17 @@ export async function createStudio(container, reduceMotion, clearCamera, onMovin
 
   return {
     get physics() { return teacher.physics },
-    setDebug(visible) { debugVisible = visible; teacher.setDebug(visible); queue() },
+    setDebug(visible) { teacher.setDebug(visible); queue() },
     nudge() { teacher.nudge(); queue() },
     show(pose, { replay = false } = {}) {
       player.select(pose, { replay, immediate: reduceMotion() })
       if (reduceMotion()) teacher.reset(pose)
       queue()
     },
-    async setModel(id) {
-      const request = ++modelRequest
-      const next = await createTeacher(scene, id)
-      if (request !== modelRequest) { next.dispose(); return }
-      const pose = player.selected
-      next.reset(pose)
-      const previous = teacher
-      teacher = next
-      player = createPosePlayer(teacher.physics.targets, pose, onMoving)
-      teacher.setDebug(debugVisible)
-      teacher.show()
-      previous.dispose()
-      onMoving(false)
-      queue()
-    },
     view(angle) {
-      const destination = angle === 'front' ? -1.49 : .20
+      const destination = { side: .20, front: -1.49, oblique: -2.52 }[angle]
       phiGoal = phi + Math.atan2(Math.sin(destination - phi), Math.cos(destination - phi))
-      elevationGoal = angle === 'front' ? .43 : .20
+      elevationGoal = angle === 'side' ? .20 : .43
       queue()
     },
   }

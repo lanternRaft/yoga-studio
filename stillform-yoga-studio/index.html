@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f8f6f0">
   <title>Stillform — Interactive Yoga Studio</title>
-  <meta name="description" content="Explore four yoga poses with four CC0 human models, active physics, and guided alignment cues.">
+  <meta name="description" content="Explore four yoga poses and a hand gesture with a Grab3D teacher, and guided alignment cues.">
   <link rel="icon" href="./favicon.png" type="image/png">
   <link rel="stylesheet" href="./src/styles.css">
   <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
@@ -30,14 +30,7 @@
     <div class="studio">
       <section class="viewer" aria-label="Yoga pose demonstration">
         <div class="model-toolbar">
-          <label for="model-select">Teacher</label>
-          <span class="model-select-wrap"><select id="model-select" disabled>
-            <option value="teacher">Original teacher</option>
-            <option value="natural-woman">Natural adult woman</option>
-            <option value="athletic-woman">Athletic adult woman</option>
-            <option value="grab3d-woman">Woman Base Mesh · Grab3D</option>
-          </select></span>
-          <span id="model-status" role="status"></span>
+          <span>Teacher · Woman Base Mesh by Grab3D</span>
         </div>
         <div class="viewport" id="viewport">
           <div class="stage-label"><span></span> 3D STUDIO</div>
@@ -52,7 +45,8 @@
           <div class="camera">
             <span class="camera-label">Camera</span>
             <div class="camera-options" role="group" aria-label="Camera angle">
-              <button type="button" data-angle="side" aria-pressed="true">Side</button>
+              <button type="button" data-angle="oblique" aria-pressed="true">Oblique</button>
+              <button type="button" data-angle="side" aria-pressed="false">Side</button>
               <button type="button" data-angle="front" aria-pressed="false">Front</button>
             </div>
           </div>
@@ -63,7 +57,7 @@
         <section class="pose-section" aria-labelledby="pose-heading">
           <h2 id="pose-heading">Choose a pose</h2>
           <div class="pose-options" role="group" aria-labelledby="pose-heading">
-            <button type="button" class="pose" data-pose="0" aria-pressed="true">
+            <button type="button" class="pose" data-pose="0" aria-pressed="false">
               <span class="pose-art"><canvas data-icon="dog" width="104" height="104" aria-hidden="true"></canvas></span>
               <span class="pose-name"><strong>Downward Dog</strong><small>Adho Mukha Svanasana</small></span>
               <span class="radio-circle" aria-hidden="true"></span>
@@ -73,7 +67,7 @@
               <span class="pose-name"><strong>Child’s Pose</strong><small>Balasana</small></span>
               <span class="radio-circle" aria-hidden="true"></span>
             </button>
-            <button type="button" class="pose" data-pose="2" aria-pressed="false">
+            <button type="button" class="pose" data-pose="2" aria-pressed="true">
               <span class="pose-art"><canvas data-icon="needle" width="104" height="104" aria-hidden="true"></canvas></span>
               <span class="pose-name"><strong>Thread the Needle</strong><small>Left arm under right</small></span>
               <span class="radio-circle" aria-hidden="true"></span>
@@ -81,6 +75,10 @@
             <button type="button" class="pose" data-pose="3" aria-pressed="false">
               <span class="pose-art"><canvas data-icon="warrior" width="104" height="104" aria-hidden="true"></canvas></span>
               <span class="pose-name"><strong>Warrior III</strong><small>Virabhadrasana III</small></span>
+              <span class="radio-circle" aria-hidden="true"></span>
+            </button>
+            <button type="button" class="pose" data-pose="4" aria-pressed="false">
+              <span class="pose-name"><strong>Thumb–index touch</strong><small>Left hand study</small></span>
               <span class="radio-circle" aria-hidden="true"></span>
             </button>
           </div>
@@ -96,7 +94,7 @@
     <button class="close-guide" id="close-guide" type="button" aria-label="Close technique guide"><canvas data-icon="close" width="36" height="36" aria-hidden="true"></canvas></button>
     <h2 id="guide-title">Technique guide</h2>
     <p>Use the side view to follow the spine and hips. Switch to the front view to check hand and knee placement.</p>
-    <div class="physics-options"><label><input type="checkbox" id="physics-view"> Show physics bodies and joints</label><button type="button" id="test-balance">Test balance</button></div>
+    <div class="physics-options"><label><input type="checkbox" id="physics-view"> Explore simulated balance and joints</label><button type="button" id="test-balance">Test balance</button></div>
     <h3>Downward Dog</h3>
     <p>Spread your fingers and press through both palms. Lift your hips up and back, let your head hang between your arms, and keep your knees soft if you need room to lengthen your spine.</p>
     <h3>Child’s Pose</h3>

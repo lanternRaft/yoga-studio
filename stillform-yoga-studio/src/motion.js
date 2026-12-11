@@ -1,6 +1,6 @@
 import { poseRoute } from './poses.js'
 
-const replayOrigins = { 0: 1, 1: 0, 2: 'table', 3: 'standing' }
+const replayOrigins = { 0: 1, 1: 0, 2: 'table', 3: 'standing', 4: 'kneel' }
 
 export function createPosePlayer(targets, initial = 0, onMoving = () => {}) {
   let node = initial
@@ -29,11 +29,13 @@ export function createPosePlayer(targets, initial = 0, onMoving = () => {}) {
         onMoving(false)
         return
       }
-      const from = leg ? goals : node
+      // Finish the current authored phase before branching at a shared pose.
+      const from = leg ? leg.to : node
       if (replay) {
         const origin = replayOrigins[pose]
-        route = [...poseRoute(node, origin), ...poseRoute(origin, pose)]
-      } else route = poseRoute(node, pose)
+        route = [...poseRoute(from, origin), ...poseRoute(origin, pose)]
+      } else route = poseRoute(from, pose)
+      if (leg) return
       if (!route.length) route.push(pose)
       begin(route.shift(), from)
       onMoving(true)

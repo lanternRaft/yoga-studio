@@ -1,6 +1,7 @@
 import * as THREE from '../vendor/three.module.min.js'
 
 export const v = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
+export const poseDetail = Symbol('authored performance')
 export const q = () => new THREE.Quaternion()
 const lateral = v(0, 0, 1)
 const mix = THREE.MathUtils.lerp
@@ -61,7 +62,7 @@ export function createPoseTargets(rig) {
   const forearm = length('lowerarm_l')
   const pelvisWidth = rest.thigh_l.head.x
   const kneeX = -.035
-  const kneeHeight = .049
+  const kneeHeight = .025
   const kneelingAngle = 1.40
   const kneelingHip = v(kneeX + thigh * Math.cos(kneelingAngle), kneeHeight + thigh * Math.sin(kneelingAngle))
   const standingAnkleHeight = rest.foot_l.head.y - .006
@@ -71,7 +72,7 @@ export function createPoseTargets(rig) {
   function floorPose(amount) {
     const lowering = ease(amount, 0, .56)
     const folding = ease(amount, .56, 1)
-    const untuck = ease(amount, .57, .79)
+    const untuck = ease(amount, .30, .56)
     const hip = amount < .56
       ? v(mix(.025, kneelingHip.x, lowering), mix(dogHeight, kneelingHip.y, lowering))
       : v(kneeX + thigh * Math.cos(mix(kneelingAngle, .37, folding)), kneeHeight + thigh * Math.sin(mix(kneelingAngle, .37, folding)))
@@ -101,9 +102,9 @@ export function createPoseTargets(rig) {
       const armLength = length('upperarm_' + side)
       const forearmLength = length('lowerarm_' + side)
       const handX = mix(-.60, -.59, folding)
-      const verticalReach = shoulder.y - .024
+      const verticalReach = shoulder.y - .028
       const horizontalReach = Math.sqrt(Math.max(.001, (armLength + forearmLength - .001) ** 2 - verticalReach ** 2))
-      const wrist = v(Math.max(handX, shoulder.x - horizontalReach), .024, shoulder.z)
+      const wrist = v(Math.max(handX, shoulder.x - horizontalReach), .028, shoulder.z)
       const joint = elbow(shoulder, wrist, armLength, forearmLength, v(.18, -.32))
       set('upperarm_' + side, shoulder, joint)
       set('lowerarm_' + side, joint.clone(), wrist)
@@ -111,7 +112,7 @@ export function createPoseTargets(rig) {
       set('hand_' + side, wrist.clone(), wrist.clone().add(v(-handLength, 0, 0)))
 
       const thighHead = pelvisTransform(rest['thigh_' + side].head)
-      const ankleY = mix(mix(dogAnkleHeight, .074, lowering), .045, untuck) + .118 * Math.sin(Math.PI * untuck)
+      const ankleY = mix(mix(dogAnkleHeight, .074, lowering), .042, untuck) + .118 * Math.sin(Math.PI * untuck)
       const ankleX = mix(.475, kneeX + Math.sqrt(calf ** 2 - (ankleY - kneeHeight) ** 2), lowering)
       const ankle = v(ankleX, ankleY, thighHead.z)
       let knee
@@ -181,19 +182,84 @@ export function createPoseTargets(rig) {
   const relaxedFeet = frame(v(1, -.17))
   const standingHipHeight = thigh + calf + standingAnkleHeight - .003
 
-  function threadPose() {
-    const hipHeight = thigh + kneeHeight - .006
-    const axis = v(-Math.cos(.50), -Math.sin(.50))
-    const pelvis = frame(v(-1, 0))
-    const torso = frame(axis).premultiply(q().setFromAxisAngle(axis, -1.05))
-    const head = torso.clone()
-    const body = bodyPose(v(.13, hipHeight), torso, pelvis, head)
-    const knee = .13 - Math.sqrt(Math.max(.001, thigh ** 2 - (hipHeight - kneeHeight) ** 2))
-    const ankleX = knee + Math.sqrt(calf ** 2 - (.045 - kneeHeight) ** 2)
-    return addLimbs(body, [
-      { position: v(-.29, .036, -.39), rotation: frame(v(0, 0, -1), v(1, 0)) },
-      { position: v(-.42, .028, -.20), rotation: palmDown },
-    ], [v(ankleX, .045, pelvisWidth), v(ankleX, .045, -pelvisWidth)], [relaxedFeet, relaxedFeet], [v(-1, -.1, 0), v(.6, 0, -.8)])
+  const table = floorPose(.56)
+  const tableRotation = table.torso.rotation.clone().multiply(byName.torso.restFrame.clone().invert())
+
+  function threadPose(t) {
+    if (t === 0) return table
+    const shift = ease(t, 0, .32)
+    const reach = ease(t, .14, .82)
+    const settle = ease(t, .04, .90)
+    const goals = { ...table }
+    const bones = {}
+    const place = (point, anchor, position, rotation) => point.clone().sub(anchor).applyQuaternion(rotation).add(position)
+    const orient = (pitch, roll) => {
+      const axis = v(-Math.cos(pitch), -Math.sin(pitch), -.14 * shift * (1 - settle)).normalize()
+      return frame(axis).premultiply(q().setFromAxisAngle(axis, roll))
+    }
+    // Hinge at the hip sockets. Pitching the pelvis with the lower back avoids
+    // folding the whole trunk at the short pelvis-to-spine attachment.
+    const pelvicPitch = mix(-5 * Math.PI / 180, .40, settle)
+    const pelvicRotation = frame(v(-Math.cos(pelvicPitch), -Math.sin(pelvicPitch)))
+    const hipCenter = table.thigh_l.start.clone().lerp(table.thigh_r.start, .5)
+    const fromHip = point => place(point, hips, hipCenter, pelvicRotation)
+    const pelvis = byName.pelvis
+    goals.pelvis = segment('pelvis', fromHip(pelvis.start), fromHip(pelvis.end), pelvicRotation.clone().multiply(pelvis.restFrame))
+    let pivot = rest.spine_01.head
+    let position = goals.pelvis.end.clone()
+    let rotation = pelvicRotation
+    for (const [name, pitch, twist] of [
+      ['spine_01', .425, -.20], ['spine_02', .60, -.76], ['spine_03', .65, -1.36],
+    ]) {
+      position = place(rest[name].head, pivot, position, rotation)
+      pivot = rest[name].head
+      rotation = orient(mix(-5 * Math.PI / 180, pitch, settle), twist * ease(t, .28, 1))
+      bones[name] = { position: position.clone(), rotation }
+    }
+    const chest = point => place(point, pivot, position, rotation)
+    const neck = chest(rest.neck_01.head)
+    const headRotation = orient(mix(-5 * Math.PI / 180, .195, settle), -1.44 * reach)
+    const skull = place(rest.head.head, rest.neck_01.head, neck, headRotation)
+    bones.neck_01 = { position: neck, rotation: headRotation }
+    for (const name of ['head', 'head_end', 'head_front']) {
+      if (rest[name]) bones[name] = { position: place(rest[name].head, rest.head.head, skull, headRotation), rotation: headRotation }
+    }
+    goals.torso = segment('torso', goals.pelvis.end, neck)
+    goals.head = segment('head', neck, place(rest.head.tail, rest.head.head, skull, headRotation), headRotation.clone().multiply(byName.head.restFrame))
+    for (const side of ['l', 'r']) {
+      const left = side === 'l'
+      const clavicle = 'clavicle_' + side
+      const upper = 'upperarm_' + side
+      const lower = 'lowerarm_' + side
+      const hand = 'hand_' + side
+      const anchor = chest(rest[clavicle].head)
+      const clavRotation = rotation.clone().multiply(q().setFromAxisAngle(v(0, 1), (left ? -.32 : .12) * reach))
+      bones[clavicle] = { position: anchor, rotation: clavRotation }
+      const shoulder = place(rest[upper].head, rest[clavicle].head, anchor, clavRotation)
+      const wrist = table[hand].start.clone()
+      if (left) {
+        wrist.lerp(v(-.34, .050, -.255), reach)
+        wrist.y += .066 * Math.sin(Math.PI * reach)
+      }
+      const bend = v(.18, -.32).lerp(left ? v(-1, .02, 0) : v(.35, -.2, -.65), left ? reach : shift)
+      if (left) bend.addScaledVector(v(.4, .7, -.9), Math.sin(Math.PI * reach))
+      const end = solveLimb(goals, upper, lower, shoulder, wrist, bend, true)
+      const palm = table[hand].rotation.clone()
+      if (left) {
+        // Turn the fingers across the mat, then supinate thumb-side up.
+        const yaw = Math.PI * .5 * ease(t, .22, .76)
+        const fingers = v(-Math.cos(yaw), 0, -Math.sin(yaw))
+        // Release the loaded wrist into slight flexion while the lifted hand turns.
+        fingers.y = -.37 * Math.sin(Math.PI * reach)
+        fingers.normalize()
+        const across = fingers.clone().cross(v(0, -1)).normalize()
+        across.applyAxisAngle(fingers, -Math.PI * ease(t, .18, .82))
+        palm.copy(frame(fingers, across))
+      }
+      goals[hand] = segment(hand, end, v(0, byName[hand].length).applyQuaternion(palm).add(end), palm)
+    }
+    goals[poseDetail] = { bones }
+    return goals
   }
 
   function uprightPose(kind) {
@@ -236,9 +302,22 @@ export function createPoseTargets(rig) {
   }
 
   const fixedPoses = {
-    table: floorPose(.56), kneel: uprightPose('kneel'), lunge: uprightPose('lunge'), standing: uprightPose('standing'),
-    2: threadPose(), 3: warriorPose(),
+    table, kneel: uprightPose('kneel'), lunge: uprightPose('lunge'), standing: uprightPose('standing'),
+    2: threadPose(1), 3: warriorPose(),
   }
+  function gesturePose(t) {
+    const goals = { ...fixedPoses.kneel }
+    const shoulder = goals.upperarm_l.start
+    const lift = ease(t, 0, .7)
+    const wrist = goals.hand_l.start.clone().lerp(shoulder.clone().add(v(-.22, -.10, .11)), lift)
+    const end = solveLimb(goals, 'upperarm_l', 'lowerarm_l', shoulder, wrist, v(.2, -.3 - .1 * lift, .2 * lift), true)
+    const palm = goals.hand_l.rotation.clone().slerp(frame(v(-.24, 1, .08), v(1, .24, 0)), lift)
+    goals.hand_l = segment('hand_l', end, v(0, byName.hand_l.length).applyQuaternion(palm).add(end), palm)
+    goals[poseDetail] = { gesture: ease(t, .60, 1), handView: ease(t, .20, .60) }
+    return goals
+  }
+  fixedPoses[4] = gesturePose(1)
+
   function resolvePose(value) {
     if (typeof value === 'object') return value
     if (value === 0 || value === 1) return floorPose(value)
@@ -286,6 +365,10 @@ export function createPoseTargets(rig) {
   function sample(value) {
     if (typeof value === 'number' && value <= 1) return floorPose(THREE.MathUtils.clamp(value, 0, 1))
     if (value?.from !== undefined) {
+      for (const [origin, destination, clip] of [['table', 2, threadPose], ['kneel', 4, gesturePose]]) {
+        if (value.from === origin && value.to === destination) return clip(value.progress)
+        if (value.from === destination && value.to === origin) return clip(1 - value.progress)
+      }
       const floorAmounts = { 0: 0, 1: 1, table: .56 }
       if (floorAmounts[value.from] !== undefined && floorAmounts[value.to] !== undefined) {
         return floorPose(mix(floorAmounts[value.from], floorAmounts[value.to], ease(value.progress, 0, 1)))
@@ -298,7 +381,7 @@ export function createPoseTargets(rig) {
   return { sample, segments, rest, hips }
 }
 
-const parents = { 0: 'table', 1: 'table', 2: 'table', table: 'kneel', kneel: 'lunge', lunge: 'standing', 3: 'standing' }
+const parents = { 0: 'table', 1: 'table', 2: 'table', table: 'kneel', kneel: 'lunge', lunge: 'standing', 3: 'standing', 4: 'kneel' }
 export function poseRoute(from, to) {
   const ancestors = node => {
     const path = [node]
