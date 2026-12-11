@@ -54,6 +54,13 @@ export async function createTeacher(scene, id = 'grab3d-woman') {
   for (const record of bones) {
     record.part = driver(record.bone.name)
     record.inverseRest = record.part.restFrame.clone().invert()
+    if (/^spine_/.test(record.bone.name)) {
+      // The lower back follows the hips; the chest reaches the torso driver.
+      // Use rig heights because the spine spacing differs between models.
+      const base = rig.spine_01.head[1]
+      const chest = rig.spine_03.head[1]
+      record.spineBlend = THREE.MathUtils.smoothstep(rig[record.bone.name].head[1], base, chest)
+    }
   }
 
   const deltaRotation = new THREE.Quaternion()
@@ -61,6 +68,12 @@ export async function createTeacher(scene, id = 'grab3d-woman') {
   const worldRotation = new THREE.Quaternion()
   const inverseParent = new THREE.Matrix4()
   const parentRotation = new THREE.Quaternion()
+  const pelvisDelta = new THREE.Quaternion()
+  const inversePelvisRest = physics.parts.get('pelvis').restFrame.clone().invert()
+  const spineDelta = new THREE.Quaternion()
+  const spineBase = new THREE.Vector3(...rig.spine_01.head)
+  const posedSpineBase = new THREE.Vector3()
+  const torsoBaseOffset = new THREE.Vector3()
 
   function skin(alpha) {
     const transforms = simulate ? physics.transforms(alpha) : undefined
@@ -69,6 +82,11 @@ export async function createTeacher(scene, id = 'grab3d-woman') {
       gestureMesh.morphTargetInfluences[gestureMesh.morphTargetDictionary.IndexToThumb] = detail?.gesture ?? 0
     }
     const fingertips = new Map()
+    const pelvis = physics.parts.get('pelvis')
+    const pelvisGoal = currentGoals.pelvis
+    const pelvisTransform = transforms?.get('pelvis') ?? { rotation: pelvisGoal.rotation, position: pelvisGoal.center }
+    pelvisDelta.copy(pelvisTransform.rotation).multiply(inversePelvisRest)
+    posedSpineBase.copy(spineBase).sub(pelvis.center).applyQuaternion(pelvisDelta).add(pelvisTransform.position)
     // Each bone receives the simulated segment transform, including contact corrections.
     // Unsimulated fingers follow their physical palm through their original skin weights.
     for (const record of bones) {
@@ -78,6 +96,16 @@ export async function createTeacher(scene, id = 'grab3d-woman') {
       deltaRotation.copy(transform.rotation).multiply(record.inverseRest)
       worldPosition.copy(record.position).sub(part.center).applyQuaternion(deltaRotation).add(transform.position)
       worldRotation.copy(deltaRotation).multiply(record.rotation)
+      if (record.spineBlend !== undefined && (simulate || !detail?.bones?.[bone.name])) {
+        // Avoid concentrating the entire pelvis-to-chest bend and twist at
+        // spine_01. Keep the chest/shoulders on their simulated torso driver.
+        spineDelta.copy(pelvisDelta).slerp(deltaRotation, record.spineBlend)
+        worldPosition.copy(record.position).sub(spineBase).applyQuaternion(spineDelta).add(posedSpineBase)
+        // Preserve the torso's contact correction at the chest.
+        torsoBaseOffset.copy(spineBase).sub(part.center).applyQuaternion(deltaRotation).add(transform.position).sub(posedSpineBase)
+        worldPosition.addScaledVector(torsoBaseOffset, record.spineBlend)
+        worldRotation.copy(spineDelta).multiply(record.rotation)
+      }
       // Distribute palm roll along the forearm while keeping its elbow and wrist in place.
       if (!simulate && bone.name.startsWith('lowerarm_')) {
         const hand = 'hand_' + bone.name.slice(-1)
