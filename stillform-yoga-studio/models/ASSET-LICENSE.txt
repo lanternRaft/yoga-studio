@@ -1,0 +1,40 @@
+Stillform yoga teacher — CC0 character assets
+
+Base mesh, female phenotype morphs, game-engine rig and weights
+MakeHuman Community / MPFB
+https://github.com/makehumancommunity/mpfb2
+https://static.makehumancommunity.org/about/license.html
+License — Creative Commons CC0 1.0 Universal
+
+Skin, high-poly eyes, eyebrow001, eyelashes01, ponytail01, female_sportsuit01
+MakeHuman Community official system asset pack, explicitly released under CC0
+https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html
+https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip
+Original asset copyright holders include Data Collection AB, Joel Palmius and Jonas Hauquier.
+
+The exported character includes adapted proportions, subdivided surfaces,
+recolored sportswear, compressed tied hair, and browser-ready textures.
+The character mesh, rig data and textures in teacher.glb are available under CC0.
+See CC0.txt for the license text.
+
+Physics runtime — Rapier 0.21.0, Apache-2.0
+See ../vendor/rapier-LICENSE.txt.
+Three.js r183 — MIT
+See ../vendor/three-LICENSE.txt.
+
+Additional character variants
+natural-woman.glb — adult woman with natural proportions, middleage_caucasian_female
+skin and short02 hair from the same official CC0 system asset pack. Skin retains the full resolution of the original CC0 diffuse map.
+athletic-woman.glb — adult woman with athletic proportions, young_african_female
+skin and adapted ponytail01 hair from the same official CC0 system asset pack.
+Both use the CC0 MPFB female phenotype, game-engine rig and weights,
+high-poly eyes, eyebrow001, eyelashes01, and adapted female_sportsuit01.
+These are distinct character exports derived from the same MakeHuman base topology.
+
+Grab3D Woman Base Mesh
+grab3d-woman.glb uses Grab3D's rigged Woman Base Mesh with the original mesh,
+skin weights, and textures. The skeleton is mapped to Stillform's pose and
+physics system. The bundled walk and run clips are omitted.
+License — Creative Commons CC0 1.0 Universal
+https://grab3d.com/models/characters/woman-base-character/
+https://grab3d.com/license/

@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f6f0">
+  <title>Stillform — Interactive Yoga Studio</title>
+  <meta name="description" content="Explore four yoga poses with four CC0 human models, active physics, and guided alignment cues.">
+  <link rel="icon" href="./favicon.png" type="image/png">
+  <link rel="stylesheet" href="./src/styles.css">
+  <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="wordmark" href="./" aria-label="Stillform home"><canvas data-icon="flower" width="60" height="60" aria-hidden="true"></canvas>stillform<span>.</span></a>
+      <button class="guide-button" id="open-guide" type="button"><canvas data-icon="book" width="36" height="36" aria-hidden="true"></canvas> Technique guide</button>
+    </div>
+  </header>
+  <main>
+    <section class="intro" aria-labelledby="page-title">
+      <div>
+        <p class="eyebrow"><span></span> INTERACTIVE YOGA STUDIO</p>
+        <h1 id="page-title">Find your <em>flow.</em></h1>
+      </div>
+      <p class="intro-copy">Explore four yoga poses with a 3D teacher. Watch the transition and see how each pose takes shape.</p>
+    </section>
+
+    <div class="studio">
+      <section class="viewer" aria-label="Yoga pose demonstration">
+        <div class="model-toolbar">
+          <label for="model-select">Teacher</label>
+          <span class="model-select-wrap"><select id="model-select" disabled>
+            <option value="teacher">Original teacher</option>
+            <option value="natural-woman">Natural adult woman</option>
+            <option value="athletic-woman">Athletic adult woman</option>
+            <option value="grab3d-woman">Woman Base Mesh · Grab3D</option>
+          </select></span>
+          <span id="model-status" role="status"></span>
+        </div>
+        <div class="viewport" id="viewport">
+          <div class="stage-label"><span></span> 3D STUDIO</div>
+          <div class="stage-corner" aria-hidden="true"><canvas data-icon="sparkle" width="56" height="56"></canvas></div>
+          <div class="scene" id="scene" aria-hidden="true"></div>
+          <p class="scene-status" id="scene-status" role="status">Loading the 3D studio…</p>
+          <p class="motion-status" id="motion-status" role="status" hidden></p>
+          <div class="stage-note" id="orbit-hint"><canvas data-icon="orbit" width="40" height="40" aria-hidden="true"></canvas> Drag to orbit</div>
+        </div>
+        <div class="viewer-controls">
+          <button id="replay" type="button" class="replay"><canvas data-icon="replay" width="38" height="38" aria-hidden="true"></canvas><span>Replay transition</span></button>
+          <div class="camera">
+            <span class="camera-label">Camera</span>
+            <div class="camera-options" role="group" aria-label="Camera angle">
+              <button type="button" data-angle="side" aria-pressed="true">Side</button>
+              <button type="button" data-angle="front" aria-pressed="false">Front</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="practice" aria-label="Pose selection and technique">
+        <section class="pose-section" aria-labelledby="pose-heading">
+          <h2 id="pose-heading">Choose a pose</h2>
+          <div class="pose-options" role="group" aria-labelledby="pose-heading">
+            <button type="button" class="pose" data-pose="0" aria-pressed="true">
+              <span class="pose-art"><canvas data-icon="dog" width="104" height="104" aria-hidden="true"></canvas></span>
+              <span class="pose-name"><strong>Downward Dog</strong><small>Adho Mukha Svanasana</small></span>
+              <span class="radio-circle" aria-hidden="true"></span>
+            </button>
+            <button type="button" class="pose" data-pose="1" aria-pressed="false">
+              <span class="pose-art"><canvas data-icon="child" width="104" height="104" aria-hidden="true"></canvas></span>
+              <span class="pose-name"><strong>Child’s Pose</strong><small>Balasana</small></span>
+              <span class="radio-circle" aria-hidden="true"></span>
+            </button>
+            <button type="button" class="pose" data-pose="2" aria-pressed="false">
+              <span class="pose-art"><canvas data-icon="needle" width="104" height="104" aria-hidden="true"></canvas></span>
+              <span class="pose-name"><strong>Thread the Needle</strong><small>Left arm under right</small></span>
+              <span class="radio-circle" aria-hidden="true"></span>
+            </button>
+            <button type="button" class="pose" data-pose="3" aria-pressed="false">
+              <span class="pose-art"><canvas data-icon="warrior" width="104" height="104" aria-hidden="true"></canvas></span>
+              <span class="pose-name"><strong>Warrior III</strong><small>Virabhadrasana III</small></span>
+              <span class="radio-circle" aria-hidden="true"></span>
+            </button>
+          </div>
+        </section>
+        <section class="cues-section" aria-labelledby="cues-heading">
+          <div class="cues-title"><span class="cues-icon"><canvas data-icon="sparkle" width="40" height="40" aria-hidden="true"></canvas></span><h2 id="cues-heading">Alignment cues</h2></div>
+          <ul class="cues" id="cues" aria-live="polite"></ul>
+        </section>
+      </aside>
+    </div>
+  </main>
+  <dialog id="guide" aria-labelledby="guide-title">
+    <button class="close-guide" id="close-guide" type="button" aria-label="Close technique guide"><canvas data-icon="close" width="36" height="36" aria-hidden="true"></canvas></button>
+    <h2 id="guide-title">Technique guide</h2>
+    <p>Use the side view to follow the spine and hips. Switch to the front view to check hand and knee placement.</p>
+    <div class="physics-options"><label><input type="checkbox" id="physics-view"> Show physics bodies and joints</label><button type="button" id="test-balance">Test balance</button></div>
+    <h3>Downward Dog</h3>
+    <p>Spread your fingers and press through both palms. Lift your hips up and back, let your head hang between your arms, and keep your knees soft if you need room to lengthen your spine.</p>
+    <h3>Child’s Pose</h3>
+    <p>Bend your knees and lower them to the mat. Untuck your toes, ease your hips toward your heels, and let your forehead rest with your arms extended.</p>
+    <h3>Thread the Needle</h3>
+    <p>From all fours, slide your left arm underneath your right. Rest your left shoulder and the side of your head, keep your hips above your knees, and press lightly through your right palm. Let the upper back rotate without forcing the neck.</p>
+    <h3>Warrior III</h3>
+    <p>Shift onto your left foot and soften the standing knee. Hinge at the hips as your right leg reaches back. Keep both hip points facing the mat, lengthen through your fingertips, and look down to keep your neck in line with your spine.</p>
+    <p class="asset-credit">Character models and textures are available under CC0. <a href="./models/ASSET-LICENSE.txt" target="_blank" rel="noopener">Asset details</a></p>
+  </dialog>
+</body>
+</html>

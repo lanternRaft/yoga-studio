@@ -1,0 +1,132 @@
+import * as THREE from '../vendor/three.module.min.js'
+import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js'
+import { createRagdoll, PHYSICS_STEP } from './ragdoll.js'
+
+export async function createTeacher(scene, id = 'teacher') {
+  const [asset, rig] = await Promise.all([
+    new GLTFLoader().loadAsync(new URL('../models/' + id + '.glb', import.meta.url).href),
+    fetch(new URL('../models/' + id + '-rig.json', import.meta.url)).then(response => {
+      if (!response.ok) throw new Error('The teacher rig could not load.')
+      return response.json()
+    }),
+  ])
+  const model = asset.scene
+  model.visible = false
+  scene.add(model)
+  model.updateMatrixWorld(true)
+  const bones = []
+  const seen = new Set()
+  model.traverse(object => {
+    if (object.isMesh) {
+      object.castShadow = true
+      object.receiveShadow = true
+      object.frustumCulled = false
+      const materials = Array.isArray(object.material) ? object.material : [object.material]
+      for (const material of materials) {
+        if (material.map) material.map.anisotropy = 4
+        if (/hair|brow|lash/i.test(object.name)) {
+          material.alphaTest = .35
+          material.transparent = false
+          material.side = THREE.DoubleSide
+        }
+      }
+    }
+    if (object.isBone && !seen.has(object.uuid)) {
+      seen.add(object.uuid)
+      bones.push({ bone: object, position: object.getWorldPosition(new THREE.Vector3()), rotation: object.getWorldQuaternion(new THREE.Quaternion()) })
+    }
+  })
+  const physics = await createRagdoll(rig, scene)
+  let accumulator = 0
+
+  function driver(name) {
+    if (physics.parts.has(name)) return physics.parts.get(name)
+    if (/^(spine|clavicle)/.test(name)) return physics.parts.get('torso')
+    if (/^(head|neck)/.test(name)) return physics.parts.get('head')
+    if (name.startsWith('ball')) return physics.parts.get(name.replace('ball', 'foot'))
+    if (/^(index|middle|ring|pinky|thumb)/.test(name)) return physics.parts.get('hand_' + name.slice(-1))
+    return physics.parts.get('pelvis')
+  }
+  for (const record of bones) {
+    record.part = driver(record.bone.name)
+    record.inverseRest = record.part.restFrame.clone().invert()
+  }
+
+  const deltaRotation = new THREE.Quaternion()
+  const worldPosition = new THREE.Vector3()
+  const worldRotation = new THREE.Quaternion()
+  const inverseParent = new THREE.Matrix4()
+  const parentRotation = new THREE.Quaternion()
+
+  function skin(alpha) {
+    const transforms = physics.transforms(alpha)
+    const fingertips = new Map()
+    // Each bone receives the simulated segment transform, including contact corrections.
+    // Unsimulated fingers follow their physical palm through their original skin weights.
+    for (const record of bones) {
+      const { bone, part } = record
+      const transform = transforms.get(part.name)
+      deltaRotation.copy(transform.rotation).multiply(record.inverseRest)
+      worldPosition.copy(record.position).sub(part.center).applyQuaternion(deltaRotation).add(transform.position)
+      worldRotation.copy(deltaRotation).multiply(record.rotation)
+      const finger = /^(index|middle|ring|pinky|thumb)_(0[123])_([lr])$/.exec(bone.name)
+      if (finger) {
+        const [name, type, joint, side] = finger
+        const spread = { index: .10, middle: .015, ring: -.065, pinky: -.16, thumb: .70 }[type]
+        const direction = new THREE.Vector3(spread * (side === 'l' ? 1 : -1), 1, 0).normalize().applyQuaternion(transform.rotation)
+        const restDirection = new THREE.Vector3(...rig[name].tail).sub(new THREE.Vector3(...rig[name].head))
+        const swing = new THREE.Quaternion().setFromUnitVectors(restDirection.clone().normalize().applyQuaternion(deltaRotation), direction)
+        worldRotation.premultiply(swing)
+        if (joint !== '01') worldPosition.copy(fingertips.get(type + '_0' + (Number(joint) - 1) + '_' + side))
+        fingertips.set(name, worldPosition.clone().addScaledVector(direction, restDirection.length()))
+      }
+      inverseParent.copy(bone.parent.matrixWorld).invert()
+      bone.position.copy(worldPosition).applyMatrix4(inverseParent)
+      bone.parent.getWorldQuaternion(parentRotation)
+      bone.quaternion.copy(parentRotation.invert()).multiply(worldRotation)
+      bone.updateMatrixWorld(true)
+    }
+    physics.updateDebug()
+  }
+
+  function reset(amount) {
+    accumulator = 0
+    physics.reset(amount)
+    for (let i = 0; i < 120; i++) physics.step()
+    skin(1)
+  }
+
+  reset(0)
+  return {
+    physics,
+    reset,
+    show() { model.visible = true },
+    dispose() {
+      physics.dispose()
+      scene.remove(model)
+      const textures = new Set()
+      const materials = new Set()
+      model.traverse(object => {
+        if (!object.isMesh) return
+        object.geometry.dispose()
+        for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
+          materials.add(material)
+          for (const value of Object.values(material)) if (value?.isTexture) textures.add(value)
+        }
+      })
+      for (const texture of textures) { texture.source?.data?.close?.(); texture.dispose() }
+      for (const material of materials) material.dispose()
+    },
+    update(delta, amount) {
+      accumulator += Math.min(delta, .05)
+      physics.setTargets(amount)
+      while (accumulator >= PHYSICS_STEP) {
+        physics.step()
+        accumulator -= PHYSICS_STEP
+      }
+      skin(accumulator / PHYSICS_STEP)
+    },
+    setDebug(visible) { physics.setDebug(visible); physics.updateDebug() },
+    nudge() { physics.nudge() },
+  }
+}
